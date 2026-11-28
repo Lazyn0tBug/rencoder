@@ -479,12 +479,16 @@ fn c_probe_matches_cli_probe_for_real_video() {
 fn c_probe_handles_missing_file_gracefully() {
     let missing = std::env::temp_dir().join("rencoder_does_not_exist_xyz.mp4");
     let _ = std::fs::remove_file(&missing);
-    // FFI returns a Result -- the C side reports an "open failed" via
-    // a zeroed result struct (all fields NULL); the Rust side returns
-    // Ok(VideoMetadata::default()) -- the analyzer treats this as a
-    // failed probe (no codec / fps).
-    let result = rencoder_lib::ffi::probe_video_metadata_fast(&missing)
-        .expect("ffi should not panic on missing file");
-    assert!(result.codec.is_none());
-    assert!(result.best_fps().is_none());
+    // The C side reports "open failed" via a zeroed result struct (all
+    // fields NULL). The Rust side translates that into `Err`, so the
+    // FFI path and the ffprobe subprocess path agree about the same
+    // broken file (the ffprobe path returns `Err` too) -- probing a
+    // file that does not exist must not look like a *success* with
+    // empty metadata.
+    let err = rencoder_lib::ffi::probe_video_metadata_fast(&missing)
+        .expect_err("a missing file is a failed probe, not an empty success");
+    assert!(
+        err.to_string().contains("c-probe"),
+        "the error should say which path failed: {err}"
+    );
 }

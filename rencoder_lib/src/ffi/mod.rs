@@ -129,5 +129,5 @@ fn read_cstr(ptr: *mut c_char) -> Option<String> {
     // a nul terminator, and the C memory remains valid until the
     // surrounding `ProbeGuard` drops at end of scope.
     let cstr = unsafe { CStr::from_ptr(ptr) };
-    cstr.to_str().ok().map(|s| s.to_owned())
+    cstr.to_str().ok().map(str::to_owned)
 }

@@ -131,10 +131,25 @@ jobs:
           rustup update stable --no-self-update
           rustup default stable
 
-      - name: Install pkg-config and libavformat
+      - name: Install pkg-config and the FFmpeg development libraries
+        # All three, named explicitly: `build.rs` asks pkg-config for
+        # every library the C bridge calls into directly -- libavformat
+        # (avformat_*), libavcodec (avcodec_get_name), libavutil
+        # (AVRational). apt *does* pull the other two in transitively,
+        # but a job that depends on a transitive pull is a job that
+        # breaks when the packaging changes (docs/CI.md CI-4).
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libavformat-dev
+          sudo apt-get install -y pkg-config libavformat-dev libavcodec-dev libavutil-dev
+
+      - name: Install ffmpeg
+        # The c-probe tests compare the FFI path against the ffprobe
+        # subprocess path, so they need both -- and they **skip**
+        # themselves when ffmpeg is missing (which would make the
+        # whole suite vacuously green, docs/CI.md CI-9).
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
 
       - name: Every feature must still compile
         # `--all-features`, not just `--features c-probe`: the point is
@@ -144,6 +159,27 @@ jobs:
         # block inside the c-probe module -- and only this job saw
         # it, because the default build never compiles that file).
         run: cargo check -p rencoder_lib -p rencoder_cli --all-features
+
+      - name: Every feature must also pass the lints
+        # `cargo check` says nothing about the lint policy: the
+        # workspace lint list is enforced by `cargo clippy`, and the
+        # `core` job runs clippy **without** `--all-features` -- so
+        # the c-probe code (the whole `ffi` module, plus the
+        # `#[cfg(feature = "c-probe")]` branch of `build.rs`) was
+        # never linted by anything. Two `uninlined_format_args` and
+        # one `redundant_closure_for_method_calls` sat there until
+        # someone ran clippy with the feature on
+        # (docs/CI.md CI-22).
+        run: cargo clippy -p rencoder_lib -p rencoder_cli --all-features --all-targets -- -D warnings
+
+      - name: Every feature must also pass its tests
+        # The feature has tests of its own (`#[cfg(feature = "c-probe")]`),
+        # and **nothing ran them**: this job checked and built, the
+        # `core` job tested without the feature. So a test that had
+        # been wrong for eleven days -- asserting `Ok` for a missing
+        # file, after the failure semantics had been unified to `Err`
+        # -- sat there unexecuted (docs/CI.md CI-22).
+        run: cargo test -p rencoder_lib -p rencoder_cli --features rencoder_lib/c-probe --no-fail-fast
 
       - name: The libav check must be able to fail
         # A check that cannot fail is not a check (docs/CI.md CI-9):
@@ -184,12 +220,13 @@ jobs:
           rustup default stable
           rustup toolchain install "$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
 
-      - name: Install pkg-config and libavformat
+      - name: Install pkg-config and the FFmpeg development libraries
         # The c-probe feature is part of the lib, so the floor has to
-        # build it too -- which needs the headers.
+        # build it too -- which needs the headers *and* the .pc files of
+        # every library the C bridge links against (CI-22).
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libavformat-dev
+          sudo apt-get install -y pkg-config libavformat-dev libavcodec-dev libavutil-dev
 
       - name: The code must build on the declared floor
         run: |

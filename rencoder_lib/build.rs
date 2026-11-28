@@ -53,9 +53,9 @@ fn main() {
 
         for flag in libflags.split_whitespace() {
             if let Some(lib) = flag.strip_prefix("-l") {
-                println!("cargo:rustc-link-lib={}", lib);
+                println!("cargo:rustc-link-lib={lib}");
             } else if let Some(dir) = flag.strip_prefix("-L") {
-                println!("cargo:rustc-link-search=native={}", dir);
+                println!("cargo:rustc-link-search=native={dir}");
             }
         }
         println!("cargo:rerun-if-changed=src/ffi/video_probe.c");
