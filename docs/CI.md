@@ -473,6 +473,11 @@ rust-version` ✅ ✅ **要每个 crate 写 `rust-version.workspace = true` 才
 算数** ✅ ✅ ✅，不写的话 `cargo metadata` 里是 `None` ✅ ✅——承诺根本没立下
 ✅ ✅，resolver 3 也不按它选依赖 ✅ ✅ ✅。
 
+**光声明不够 ✅ ✅——要有人用那个版本编 ✅ ✅**：CI 里有一个 `msrv (ubuntu)` 的
+job ✅ ✅，它读 `Cargo.toml` 里的 `rust-version` ✅ ✅、装那个工具链 ✅ ✅、用
+它编 ✅ ✅（`cargo +<msrv> check --all-features` ✅ ✅）✅ ✅ ✅。承诺从此是
+**被检查的** ✅ ✅，不是被断言的 ✅ ✅ ✅。
+
 ### CI-21 tag 要和包的版本对上，而且**先推 commit 再推 tag**
 
 **现象** ✅ ✅：发布构建失败在 ✅ ✅：

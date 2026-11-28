@@ -146,7 +146,9 @@ cargo build --features c-probe        # macOS: brew install pkg-config ffmpeg
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo fmt --check
-cargo check -p rencoder_lib --features c-probe   # the optional FFI bridge
+cargo check -p rencoder_lib -p rencoder_cli --all-features   # every feature
+cargo "+$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)" \
+  check -p rencoder_lib -p rencoder_cli --all-features --all-targets   # the declared floor
 ```
 
 **The local gate must be the CI's gate** ✅ ✅ -- two things make it

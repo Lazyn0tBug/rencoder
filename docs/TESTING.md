@@ -23,7 +23,9 @@
 cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo check -p rencoder_lib --features c-probe   # 可选 FFI 那条路也要编
+cargo check -p rencoder_lib -p rencoder_cli --all-features   # 所有 feature 都要编
+cargo "+$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)" \
+  check -p rencoder_lib -p rencoder_cli --all-features --all-targets   # 声明的地板也要编
 ```
 
 **本地闸门必须和 CI 的闸门是同一个** ✅ ✅：
@@ -42,6 +44,9 @@ cargo check -p rencoder_lib --features c-probe   # 可选 FFI 那条路也要编
   `None` ✅ ✅——承诺没立下 ✅ ✅ ✅）。
 - **所有 feature** ✅ ✅：`c-probe` 默认不开 ✅ ✅，所以上面那三条命令**没有**
   编 `rencoder_lib/src/ffi/mod.rs` ✅ ✅——第四行就是为它准备的 ✅ ✅ ✅。
+- **声明的地板也要编** ✅ ✅：MSRV 是一句承诺 ✅ ✅，没人用那个版本编过 ✅ ✅，
+  它就只是一句话 ✅ ✅ ✅。CI 里有一个 `msrv (ubuntu)` 的 job ✅ ✅ 专门做这件事
+  ✅ ✅，本地对应的是第五行 ✅ ✅ ✅。
 
 ## 各宿主机
 

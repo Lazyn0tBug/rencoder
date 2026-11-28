@@ -136,8 +136,50 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y pkg-config libavformat-dev
 
-      - name: The optional bridge must still compile
-        run: cargo check -p rencoder_lib --features c-probe
+      - name: Every feature must still compile
+        # `--all-features`, not just `--features c-probe`: the point is
+        # that **no** feature may rot unnoticed. A feature nobody
+        # compiles is a feature whose breakage surfaces on the one
+        # machine that has it (the edition bump broke an `extern`
+        # block inside the c-probe module -- and only this job saw
+        # it, because the default build never compiles that file).
+        run: cargo check -p rencoder_lib -p rencoder_cli --all-features
+
+  # The declared MSRV is a promise. Nothing checks it unless
+  # something builds with it -- and the code once used
+  # `File::try_lock` (stable in 1.89) while the manifest said 1.88.
+  #
+  # This job builds with the declared floor, so the promise is
+  # *checked* rather than asserted. It compiles only: what matters is
+  # that the code builds on the floor, not that the old toolchain's
+  # tests pass.
+  msrv:
+    name: msrv (ubuntu)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install the declared MSRV
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup toolchain install "$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+
+      - name: Install pkg-config and libavformat
+        # The c-probe feature is part of the lib, so the floor has to
+        # build it too -- which needs the headers.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libavformat-dev
+
+      - name: The code must build on the declared floor
+        run: |
+          set -euo pipefail
+          msrv=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "building with rustc $msrv"
+          cargo "+$msrv" check -p rencoder_lib -p rencoder_cli --all-features --all-targets
 
   ui:
     name: ui (${{ matrix.os }})

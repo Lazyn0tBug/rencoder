@@ -97,6 +97,32 @@ jobs:
           fi
           echo "tag $RELEASE_TAG -> $head"
 
+      - name: The tag's version must be a package version
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          # cargo-dist looks packages up **by tag**: a tag whose version
+          # is not a package version means "this workspace has nothing
+          # to release", and the build stops with
+          #   "This workspace doesn't have anything for dist to Release!"
+          # So the check belongs here, not in the head of whoever
+          # pushes the tag (docs/CI.md CI-21).
+          #
+          # A leading "v" and a "<package>-" prefix are both allowed
+          # by cargo-dist, so both are stripped before comparing.
+          tag_version="$RELEASE_TAG"
+          tag_version="${tag_version#v}"
+          case "$tag_version" in
+            *-v*) tag_version="${tag_version#*-v}" ;;
+          esac
+          pkg_version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "$tag_version" != "$pkg_version" ]; then
+            echo "::error::tag $RELEASE_TAG says $tag_version but the packages are $pkg_version -- cargo-dist would release nothing (docs/CI.md CI-21)"
+            exit 1
+          fi
+          echo "tag version $tag_version matches the packages"
+
       # 0.8.0.4 was published while CI on the same commit was red: the
       # release only builds and packages, so "release green" said
       # nothing about the tests. CI ran on the push to main, and the
