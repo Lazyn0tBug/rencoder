@@ -354,7 +354,14 @@ jobs:
           tar -xf "$TARBALL" -C dmg-stage
           APP_DIR=$(find dmg-stage -mindepth 1 -maxdepth 1 -type d | head -1)
           # Ad-hoc signature so the dmg is mountable on Apple Silicon.
-          codesign --force --deep --sign - "$APP_DIR/rencoder" 2>&1 | tail -3 || true
+          #
+          # **No `|| true`**: the step runs with `set -o pipefail` ✅ ✅, so
+          # a codesign failure fails the step ✅ ✅ -- and it must ✅ ✅:
+          # an unsigned dmg is refused by Gatekeeper ✅ ✅, so swallowing
+          # the error would publish a package nobody can open ✅ ✅ ✅ ✅
+          # (a check that cannot fail is not a check -- docs/CI.md CI-9
+          # ✅ ✅).
+          codesign --force --deep --sign - "$APP_DIR/rencoder" 2>&1 | tail -3
           hdiutil create -volname Rencoder -srcfolder dmg-stage -ov \
             -format UDZO rencoder-aarch64-apple-darwin.dmg
           shasum -a 256 rencoder-aarch64-apple-darwin.dmg \
