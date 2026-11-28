@@ -12,7 +12,7 @@ Design source of truth: `docs/design.md`. Update the doc first when behavior cha
 **Doc scope split:**
 - `docs/design.md` describes **WHAT/WHY** (architecture, contracts, constraints, design rationale). New abstractions get a one-line entry in §3.8.6's "新增" table.
 - Implementation details (signatures, struct fields, work flows, thresholds) live in **`///` rustdoc comments** in the code itself. Generated with `cargo doc --no-deps`. Reviewers should reject design-doc additions that duplicate what rustdoc already says.
-- `docs/CI.md` is the **CI/release fault archive**: every way this repo's CI has lied (a gate that cannot go red, a runner label that matches no image, a test asserting a premise the product does not guarantee). Read it when CI is red, stuck, or "green but I do not believe it" -- and add an entry when a new one is found.
+- `docs/CI.md` is the **CI/release fault archive**: every way this repo's CI has lied (a gate that cannot go red, a runner label that matches no image, a test asserting a premise the product does not guarantee). Read it when CI is red, stuck, or "green but I do not believe it", and before tagging a release (the tag's version has to match the package version, and the commit has to be pushed before the tag) -- and add an entry when a new one is found.
 - `docs/RUST.md` is the **engineering-value rule for new Rust features**: not a catalogue, but the criteria a feature has to meet before it enters the codebase (does it make a class of mistake impossible? does it replace infrastructure we would otherwise maintain? does the repo already write it this way?) -- plus what this repo has adopted and what it deliberately has not.
 
 ## Single-directory app (U18)
@@ -121,7 +121,7 @@ cargo build --release
 cargo build -p rencoder_lib --features parallel-analyze
 ```
 
-The workspace is **edition 2024** (`rust-version = "1.88"`), and the
+The workspace is **edition 2024** (`rust-version = "1.89"`), and the
 lint policy lives in the root `Cargo.toml`'s `[workspace.lints]` -- each
 crate opts in with `[lints] workspace = true`. Adding a lint there
 makes it an error in CI (the gate runs `cargo clippy -- -D warnings`).

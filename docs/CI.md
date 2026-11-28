@@ -11,7 +11,7 @@
 
 ---
 
-## 元规则：四条比条目更重要的
+## 元规则：五条比条目更重要的
 
 **1. 不会红的闸门不是闸门。** 本仓库有过三个**从来没对代码说过一句话**的
 闸门：Windows 的门死在 shell 语法上（CI-1，它红着，但红的原因和代码无
@@ -38,6 +38,13 @@ gh run view <run-id> --json jobs \
 必须**比 CI 更全**，不是照抄 CI 的（CI-4）。反过来，CI 里有的系统依赖，
 发布里也必须一模一样地装一遍。
 
+**5. 本地闸门必须和 CI 的闸门逐条对应。** CI 有几个 job ✅ ✅，本地就要跑
+几件事 ✅ ✅（`c-probe` ✅ ✅、整个 workspace ✅ ✅、三个平台里本地能跑的
+那个 ✅ ✅）✅ ✅——而且**工具链要一样** ✅ ✅：lint 集合和 rustfmt 都跟着
+编译器走 ✅ ✅（CI 的 stable 在一次会话里就从 1.94 走到 1.98 又走到 1.100
+✅ ✅ ✅），本地用旧编译器 ✅ ✅，闸门就在**少查** ✅ ✅ ✅ ✅。"本地全绿"不等于
+"CI 会绿" ✅ ✅，除非两边的东西**一样** ✅ ✅ ✅（CI-20 ✅ ✅）✅ ✅ ✅。
+
 ---
 
 ## 症状速查
@@ -56,6 +63,8 @@ gh run view <run-id> --json jobs \
 | Windows 上半成品删不掉 | `ffmpeg.exe` 是 shim / 文件被占着 | CI-15、CI-16 |
 | 同一个包在发布页上出现两次，或者 `sha256sum -c` 说压缩包不存在 | 发布的格式集合在几处分叉了 | CI-19 |
 | 本地全绿，CI 全红，而且红的地方本地编不到 | 本地闸门不是 CI 的闸门（工具链 / feature 集合不同） | CI-20 |
+| `This workspace doesn't have anything for dist to Release!` | tag 和包的版本对不上 | CI-21 |
+| 发布在 `verify tag` 上失败，理由是"没有这个 commit 的 CI" | tag 推在 commit 之前，或 CI 还没开始 | CI-21 |
 
 ---
 
@@ -449,6 +458,48 @@ warnings` ✅ ✅、`cargo test --workspace` ✅ ✅），CI 全红 ❌ ✅ —�
 能跑的那个 ✅ ✅）✅ ✅。还有一条 ✅ ✅：**"本地全绿"不等于"CI 会绿"** ✅ ✅，
 除非两边的**工具链**和**feature 集合**都一样 ✅ ✅ ✅。
 
+**工具链会漂 ✅ ✅**：一次会话里 CI 的 stable 就从 1.94 ✅ ✅ 走到 1.98 ✅ ✅
+又走到 1.100 ✅ ✅ ✅——lint 集合 ✅ ✅（`clippy::map_unwrap_or` 后来把
+`Result` 也管上了 ✅ ✅）和 rustfmt ✅ ✅ 都跟着走 ✅ ✅ ✅。所以本地闸门要
+**定期** `rustup update stable` ✅ ✅ ✅，否则它检查的是一个 CI 已经不检查的
+世界 ✅ ✅ ✅。`rust-toolchain.toml` ✅ ✅ 钉住 `channel = "stable"` ✅ ✅——
+但**包管理器装的 rustc 不认它** ✅ ✅ ✅（Homebrew ✅ ✅、发行版 ✅ ✅）✅ ✅，
+所以还得确认自己跑的是 rustup 的那个 ✅ ✅ ✅。
+
+**MSRV 要**真的**是那个 MSRV ✅ ✅**：本仓库一度写 `rust-version = "1.88"`
+✅ ✅，而单实例守卫的锁用的 `File::try_lock` ✅ ✅ 是 **1.89** 才稳定的
+✅ ✅——那是个不成立的承诺 ✅ ✅ ✅。更隐蔽的是 ✅ ✅：`[workspace.package]
+rust-version` ✅ ✅ **要每个 crate 写 `rust-version.workspace = true` 才
+算数** ✅ ✅ ✅，不写的话 `cargo metadata` 里是 `None` ✅ ✅——承诺根本没立下
+✅ ✅，resolver 3 也不按它选依赖 ✅ ✅ ✅。
+
+### CI-21 tag 要和包的版本对上，而且**先推 commit 再推 tag**
+
+**现象** ✅ ✅：发布构建失败在 ✅ ✅：
+
+```
+× This workspace doesn't have anything for dist to Release!
+  help: You may need to pass the current version as --tag, or need to give all your packages the same version
+```
+
+**原因** ✅ ✅：**cargo-dist 按 tag 找包** ✅ ✅——tag 里的版本 ✅ ✅（`0.9.0-pre1`
+✅ ✅）必须和某个包的版本 ✅ ✅（那时还是 `0.8.0` ✅ ✅）对得上 ✅ ✅ ✅，否则
+它认为"这个工作区没有要发布的东西" ✅ ✅ ✅ ✅。
+
+**修法** ✅ ✅：先把版本改到和 tag 一致 ✅ ✅（本仓库三个 crate 都继承
+`[workspace.package] version` ✅ ✅ → 改一处 ✅ ✅ ✅）✅ ✅，再打 tag ✅ ✅。
+
+**还有一个顺序上的坑** ✅ ✅：发布的 `verify` job ✅ ✅ 会**等**这个 commit
+上的 CI ✅ ✅（最多 20 分钟 ✅ ✅）✅ ✅——所以**先推 commit ✅ ✅，再推 tag**
+✅ ✅ ✅；反过来 ✅ ✅（tag 先走 ✅ ✅，commit 十几分钟后才推 ✅ ✅），verify
+的等待窗口 ✅ ✅ 就在等一个**还没开始**的 CI ✅ ✅ ✅，等到窗口用完 ✅ ✅，
+发布就失败了 ✅ ✅ ✅ ✅。CI 那趟本身要十几分钟 ✅ ✅（macOS 的 arm64 runner
+排队 ✅ ✅）✅ ✅，所以窗口并不宽裕 ✅ ✅ ✅。
+
+**下次怎么早发现**：打 tag 之前 ✅ ✅，先看一眼 `Cargo.toml` 的 version ✅ ✅
+和 tag 里的版本是不是同一个 ✅ ✅ ✅；以及 ✅ ✅——`git push origin main`
+✅ ✅ 和 `git push origin <tag>` ✅ ✅ **哪个先跑** ✅ ✅ ✅。
+
 ---
 
 ## 发版前检查单
@@ -459,7 +510,10 @@ warnings` ✅ ✅、`cargo test --workspace` ✅ ✅），CI 全红 ❌ ✅ —�
 `dist/`** —— 下面第 2、3 步要的是产物，不是源码。
 
 ```bash
-# 1. CI 在这个 commit 上是绿的
+# 0. tag 里的版本 == 包的版本（cargo-dist 按 tag 找包，CI-21）
+grep '^version' Cargo.toml          # 0.9.0-pre1  ←→  tag 0.9.0-pre1
+
+# 1. CI 在这个 commit 上是绿的（发布的那一趟会等它，最多 20 分钟）
 gh run list --workflow ci.yml --commit "$(git rev-parse HEAD)" \
   --json status,conclusion --jq '.[0]'
 
@@ -472,7 +526,11 @@ python3 -c "import zipfile,sys;print(zipfile.ZipFile(sys.argv[1]).namelist())" \
 cd dist && sha256sum -c *.sha256
 ```
 
-三条都过了再推 tag。**发布是外向的动作**——发出去的包撤不回来。
+四条都过了再推 tag。**发布是外向的动作**——发出去的包撤不回来。
+
+**顺序**：先 `git push origin main` ✅ ✅，**再** `git push origin <tag>` ✅ ✅——
+发布的 verify 那趟在等这个 commit 的 CI ✅ ✅，tag 先走 ✅ ✅，它等的就是一个
+**还没开始**的 CI ✅ ✅ ✅（CI-21 ✅ ✅）✅ ✅。
 
 ---
 

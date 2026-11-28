@@ -33,6 +33,13 @@ cargo check -p rencoder_lib --features c-probe   # 可选 FFI 那条路也要编
   rustc 不认这个文件** ✅ ✅（Homebrew ✅ ✅、发行版 ✅ ✅），而且往往更旧
   ✅ ✅ —— lint 集合是跟着编译器走的 ✅ ✅（`clippy::map_unwrap_or` 后来把
   `Result` 也管上了 ✅ ✅）→ 本地闸门就在**少查** ✅ ✅ ✅。
+  **stable 会漂** ✅ ✅：一次会话里 CI 的 stable 就从 1.94 ✅ ✅ 走到 1.98
+  ✅ ✅ 又走到 1.100 ✅ ✅ ✅——所以本地要**定期** `rustup update stable`
+  ✅ ✅ ✅，否则它检查的是一个 CI 已经不检查的世界 ✅ ✅ ✅。
+- **MSRV 是真的那个 MSRV** ✅ ✅：`rust-version = "1.89"` ✅ ✅（代码用了
+  1.89 才稳定的 `File::try_lock` ✅ ✅），而且每个 crate 都写
+  `rust-version.workspace = true` ✅ ✅ ✅（不写的话 `cargo metadata` 里是
+  `None` ✅ ✅——承诺没立下 ✅ ✅ ✅）。
 - **所有 feature** ✅ ✅：`c-probe` 默认不开 ✅ ✅，所以上面那三条命令**没有**
   编 `rencoder_lib/src/ffi/mod.rs` ✅ ✅——第四行就是为它准备的 ✅ ✅ ✅。
 
