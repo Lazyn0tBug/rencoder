@@ -1409,7 +1409,8 @@ c-probe = ["dep:cc", "dep:pkg-config"]   # 需要 cc + pkg-config build-deps
 
 **为什么默认关闭**：
 
-- `build.rs` 在 `c-probe` 开启时调 `pkg-config --cflags --libs libavformat`，找不到就直接
+- `build.rs` 在 `c-probe` 开启时调 `pkg-config --cflags --libs`（问**每一个**被直接
+  调用的库：libavformat / libavcodec / libavutil），找不到就直接
   **panic**。把它放在默认 feature 里，意味着"clone 下来 cargo build"这件事需要额外的系统
   包，源码分发与 release 构建都被绑在这一个 host 依赖上。
 - release CI 的 runner（ubuntu-22.04 / macos-14 / windows-2022）默认没有 libavformat 的
@@ -1429,13 +1430,20 @@ cargo build --features c-probe
 
 | 平台 | 安装方式 |
 |---|---|
-| macOS | `brew install pkg-config ffmpeg`（ffmpeg 提供 libavformat 的 .pc 文件） |
-| Debian/Ubuntu | `sudo apt-get install pkg-config libavformat-dev` |
+| macOS | `brew install pkg-config ffmpeg`（ffmpeg 提供这三个库的 .pc 文件） |
+| Debian/Ubuntu | `sudo apt-get install pkg-config libavformat-dev libavcodec-dev libavutil-dev` |
 | Fedora/RHEL | `sudo dnf install pkg-config ffmpeg-devel` |
 
-构建时 `build.rs` 调 `pkg-config --cflags --libs libavformat` 取头文件 + 库路径，
+构建时 `build.rs` 调 `pkg-config --cflags --libs` 取头文件 + 库路径，
 用 `cc` 编译 `src/ffi/video_probe.c` 成静态库 `librencoder_probe.a` 链进
 `rencoder_lib`。
+
+**问的库必须是被直接调用的每一个**：C 桥调了 libavformat（`avformat_*`）、
+libavcodec（`avcodec_get_name`）、libavutil（`AVRational`）三个库，而
+`pkg-config --libs libavformat` 只打印 `-lavformat`——另外两个在
+`Libs.private` 里，共享构建不打印；而且现代链接器（lld）不会顺着另一个库的
+`DT_NEEDED` 去找符号。少问一个，症状就是链接期的 `undefined symbol`
+（docs/CI.md CI-22）。
 
 **Runtime 检查**：
 
@@ -1445,8 +1453,8 @@ cargo build --features c-probe
   WARN c-probe failed for /path/in.mp4, falling back to ffprobe CLI: <reason>
   ```
 
-- pkg-config 找不到 libavformat 时 `build.rs` 直接 panic，提示"pkg-config libavformat
-  failed: <stderr>"。修复：装 ffmpeg-dev / libavformat-dev 包，或者不开这个 feature。
+- pkg-config 找不到任何一个库时 `build.rs` 直接 panic，提示"pkg-config ... failed:
+  <stderr>"。修复：装 ffmpeg-dev / libav*-dev 包，或者不开这个 feature。
 
 ---
 

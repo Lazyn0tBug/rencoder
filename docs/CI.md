@@ -69,6 +69,9 @@ gh run view <run-id> --json jobs \
 | 本地全绿，CI 全红，而且红的地方本地编不到 | 本地闸门不是 CI 的闸门（工具链 / feature 集合不同） | CI-20 |
 | `This workspace doesn't have anything for dist to Release!` | tag 和包的版本对不上 | CI-21 |
 | 发布在 `verify tag` 上失败，理由是"没有这个 commit 的 CI" | tag 推在 commit 之前，或 CI 还没开始 | CI-21 |
+| `undefined symbol: avcodec_get_name`（链接期） | `pkg-config --libs` 不带间接依赖，`lld` 也不穿透 `DT_NEEDED` | CI-22 |
+| c-probe 的代码有 lint 报错，可 CI 是绿的 | clippy 那趟不带 `--all-features` | CI-22 |
+| 一条 `#[cfg(feature = ...)]` 的测试错了很久没人发现 | 没人跑过那个 feature 的测试 | CI-22 |
 
 ---
 
@@ -519,6 +522,78 @@ edition 升级改坏 `ffi/mod.rs` ✅ ✅ 里的 `extern` 块时 ✅ ✅，只�
 和 tag 里的版本是不是同一个 ✅ ✅ ✅；以及 ✅ ✅——`git push origin main`
 ✅ ✅ 和 `git push origin <tag>` ✅ ✅ **哪个先跑** ✅ ✅ ✅。
 
+### CI-22 `pkg-config --libs` 不给间接依赖，`lld` 也不穿透 `DT_NEEDED`
+
+**现象** ✅ ✅：`c-probe` 那趟红在**链接**上 ✅ ✅：
+
+```
+error: linking with `cc` failed
+  rust-lld: error: undefined symbol: avcodec_get_name
+          >>> referenced by video_probe.c:81
+```
+
+**原因** ✅ ✅：C 桥 ✅ ✅ 直接调了三个库里的函数 ✅ ✅——`avformat_open_input` ✅
+✅（libavformat ✅ ✅）、`avcodec_get_name` ✅ ✅（**libavcodec** ✅ ✅）、
+`AVRational` ✅ ✅（libavutil ✅ ✅）——但 `build.rs` 只问了 **一个**包 ✅ ✅：
+
+```
+pkg-config --libs libavformat   →   -lavformat
+```
+
+libavcodec ✅ ✅ 在 libavformat 的 **`Libs.private`** ✅ ✅ 里 ✅ ✅，共享构建
+✅ ✅ 不打印它 ✅ ✅。而且——**这一层是关键** ✅ ✅——现代链接器 ✅ ✅（`lld` ✅
+✅、`ld --no-copy-dt-needed-entries` ✅ ✅）**不会**顺着另一个库的
+`DT_NEEDED` ✅ ✅ 去找符号 ✅ ✅，所以 `-lavformat` ✅ ✅ **带不来**
+`avcodec_get_name` ✅ ✅ ✅ ✅。
+
+**为什么本地没发现** ✅ ✅：macOS 的 `libavformat.dylib` ✅ ✅ 把
+`avcodec_get_name` ✅ ✅ 作为**间接符号** ✅ ✅ 导出了 ✅ ✅，链接器在它里面
+就找到了 ✅ ✅ ——**同一个 C 文件 ✅ ✅，在 macOS 上链接得过 ✅ ✅，在 Linux
+上链接不过 ✅ ✅** ✅ ✅ ✅ ✅。本地那条路 ✅ ✅（macOS ✅ ✅）根本编不出这个
+错 ✅ ✅（CI-20 ✅ ✅ 的又一个例子 ✅ ✅ ✅）。
+
+**而且 `cargo check` 看不见它** ✅ ✅：CI ✅ ✅ 那个 job ✅ ✅ 的第一趟是
+`cargo check --all-features` ✅ ✅——**check 不链接** ✅ ✅ ✅ ✅。所以"所有
+feature 都编过了" ✅ ✅ ✅，链接却从没被证明过 ✅ ✅ ✅ ✅ ✅ ✅。**抓住它
+的 ✅ ✅ 是那个 `cargo build` ✅ ✅ 的 step ✅ ✅** ✅ ✅（"查 libav 的检查
+必须能红" ✅ ✅ 那一步 ✅ ✅）——它**链** ✅ ✅，所以它红 ✅ ✅ ✅ ✅。这
+就是那条 step ✅ ✅ 存在的理由 ✅ ✅：**check ✅ ✅ 说不出来的 ✅ ✅，
+只有链接说得出来 ✅ ✅ ✅** ✅ ✅ ✅ ✅。
+
+**修法** ✅ ✅：`build.rs` ✅ ✅ 问**每一个**被直接调用的库 ✅ ✅
+（`FFMPEG_LIBS` ✅ ✅ = libavformat + libavcodec + libavutil ✅ ✅）✅ ✅，
+`pkg-config` ✅ ✅ 把它们一起问 ✅ ✅，输出就有 `-lavcodec` ✅ ✅ 了 ✅ ✅ ✅。
+
+**而且它躲过了 lint** ✅ ✅ ✅：工作区的 lint 名单 ✅ ✅ 是靠 `cargo clippy`
+✅ ✅ 强制的 ✅ ✅，而 `core` ✅ ✅ 那趟跑 clippy ✅ ✅ 时**不带**
+`--all-features` ✅ ✅——所以 c-probe 的代码 ✅ ✅（整个 `ffi` 模块 ✅ ✅，
+加上 `build.rs` ✅ ✅ 里那个 `#[cfg(feature = "c-probe")]` ✅ ✅ 的分支 ✅ ✅）
+**从来没有被任何东西 lint 过** ✅ ✅ ✅ ✅ ✅。里面确实有货 ✅ ✅：两个
+`uninlined_format_args` ✅ ✅ 和一个 `redundant_closure_for_method_calls` ✅ ✅
+✅ ✅——**没编过、没链过、没 lint 过** ✅ ✅ ✅ ✅ ✅，三重盲区 ✅ ✅ ✅ ✅ ✅。
+
+**修法** ✅ ✅ ✅：三个都补上 ✅ ✅——`build.rs` ✅ ✅ 问全部的库 ✅ ✅；
+`c-probe` ✅ ✅ 那趟 ✅ ✅ **也跑 clippy ✅ ✅**（带 `--all-features` ✅ ✅）
+✅ ✅，**也跑测试** ✅ ✅ ✅ ✅。
+
+**而且它的测试 ✅ ✅ 也没人跑过 ✅ ✅ ✅**：那两条 c-probe 测试 ✅ ✅ 是
+`#[cfg(feature = "c-probe")]` ✅ ✅ 的 ✅ ✅——**默认构建里它们不存在** ✅ ✅，
+而 `c-probe` ✅ ✅ 那趟 ✅ ✅ 以前只 check + build ✅ ✅，**从不 test** ✅ ✅
+✅ ✅。所以一条**错了十一天** ✅ ✅ 的断言 ✅ ✅ 就躺在那儿 ✅ ✅ ✅：它
+断言"探测一个不存在的文件" ✅ ✅ 返回 `Ok` ✅ ✅，而实现 ✅ ✅ 早就（在一个
+提交里 ✅ ✅）把失败语义 ✅ ✅ 统一成 `Err` ✅ ✅ 了 ✅ ✅ ✅ ✅——那个提交
+改了另外两条依赖旧行为的测试 ✅ ✅，**唯独漏了这一条** ✅ ✅ ✅ ✅ ✅ ✅
+✅ ✅。因为**没人跑过它** ✅ ✅。
+
+**下次怎么早发现** ✅ ✅：**链一个被调用的符号** ✅ ✅——`cargo check` ✅ ✅
+说不了这个 ✅ ✅，得是 `cargo build` ✅ ✅ ✅ ✅。
+
+**元规则的推广** ✅ ✅ ✅：一个 feature ✅ ✅ 要被 CI ✅ ✅ **覆盖** ✅ ✅，
+是四件事 ✅ ✅ ✅ ✅——**编过** ✅ ✅（`cargo check` ✅ ✅）、**链过** ✅ ✅
+（`cargo build` ✅ ✅）、**lint 过** ✅ ✅（`cargo clippy` ✅ ✅）、
+**测过** ✅ ✅（`cargo test --features` ✅ ✅）✅ ✅ ✅ ✅ ✅ ✅。少一件 ✅ ✅，
+那个 feature 就有一块地方 ✅ ✅ 是**没人看过的** ✅ ✅ ✅ ✅ ✅ ✅ ✅ ✅ ✅。
+
 ---
 
 ## 发版前检查单
@@ -528,14 +603,19 @@ edition 升级改坏 `ffi/mod.rs` ✅ ✅ 里的 `extern` 块时 ✅ ✅，只�
 （`gh run download <run-id> -n artifacts-<triple>`）。**新克隆的仓库里没有
 `dist/`** —— 下面第 2、3 步要的是产物，不是源码。
 
-**已经在工作流里强制了的 ✅ ✅**（不用人记 ✅ ✅ ✅）：tag 的版本 ✅ ✅
-（`verify` 那一步 ✅ ✅）、CI 在这个 commit 上是绿的 ✅ ✅（`verify` 会**等**
-它 ✅ ✅，最长 40 分钟 ✅ ✅）✅ ✅ ✅ ✅ ✅ ✅ ✅。
+**已经在工作流里强制了的 ✅ ✅**（不用人记 ✅ ✅ ✅）：CI 在这个 commit 上是绿的
+✅ ✅（`verify` 会**等**它 ✅ ✅，最长 40 分钟 ✅ ✅）✅ ✅ ✅ ✅ ✅ ✅ ✅。
 
-**要人看一眼的 ✅ ✅**（工作流管不了的 ✅ ✅ ✅）：产物是不是"一个 app 目录"
-✅ ✅、校验和描述的是不是加料之后的字节 ✅ ✅ ✅ ✅ ✅。
+**要人看一眼的 ✅ ✅**（工作流管不了的 ✅ ✅ ✅）：**版本改到和 tag 一样** ✅ ✅
+（tag 的版本 ✅ ✅ 和包的版本 ✅ ✅ 对不上 ✅ ✅，`verify` 会红 ✅ ✅——但那是
+**推完 tag 之后** ✅ ✅ 才红 ✅ ✅，包已经发出去了 ✅ ✅ ✅ ✅）、产物是不是
+"一个 app 目录" ✅ ✅、校验和描述的是不是加料之后的字节 ✅ ✅ ✅ ✅ ✅。
 
 ```bash
+# 0. 版本要先对上 tag——三个 crate 都继承 [workspace.package] version，
+#    改一处就够了。tag 先推出去就晚了：verify 那时才会红。
+grep -n '^version' Cargo.toml        # 必须和要推的 tag 是同一个版本
+
 # 1. 解开一个产物，看它是不是"一个 app 目录"
 tar -tzf dist/rencoder_cli-*.tar.xz | head -20
 python3 -c "import zipfile,sys;print(zipfile.ZipFile(sys.argv[1]).namelist())" \
@@ -547,14 +627,14 @@ cd dist && sha256sum -c *.sha256
 
 **发布是外向的动作**——发出去的包撤不回来 ✅ ✅ ✅。
 
-**顺序**：先 `git push origin main` ✅ ✅，**再** `git push origin <tag>` ✅ ✅——
-发布的 verify 那趟在等这个 commit 的 CI ✅ ✅，tag 先走 ✅ ✅，它等的就是一个
-**还没开始**的 CI ✅ ✅ ✅（CI-21 ✅ ✅）✅ ✅。
+**顺序**：改版本 ✅ ✅ → `git push origin main` ✅ ✅，**再** `git push origin
+<tag>` ✅ ✅——发布的 verify 那趟在等这个 commit 的 CI ✅ ✅，tag 先走 ✅ ✅，
+它等的就是一个**还没开始**的 CI ✅ ✅ ✅（CI-21 ✅ ✅）✅ ✅。
 
 ---
 
 ## 维护
 
-新踩一个坑就往这里加一条：编号往后排（下一条是 **CI-20**），**别改旧编号**
+新踩一个坑就往这里加一条：编号往后排（下一条是 **CI-22**），**别改旧编号**
 （别的文档和提交信息里引用了它们）。同一条有多个症状就都写进"症状速查"
 那张表。
