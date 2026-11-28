@@ -71,10 +71,11 @@ signature at call"** principle:
   be "unified"; what is unified is the *contract* the application
   depends on — same behavior, same assertions on both platforms.
 - The library, the CLI **and the GUI** build and test on macOS,
-  Linux and Windows. The CI (`.github/workflows/ci.yml`) runs the
-  `core` and `ui` gates on all three hosts, plus `c-probe` (every
-  feature compiles) and `msrv` (the code builds on the declared floor)
-  — see `docs/TESTING.md`.
+  Linux and Windows. **The CI verifies; the machine you wrote it on
+  does not** — it covers what one machine cannot: the other
+  platforms, the code behind a feature flag, and the declared MSRV.
+  (Which job does which is inventory, and it lives in
+  `docs/TESTING.md`.)
   The GUI's tests are headless, so CI proves "it compiles and the
   tests pass", not "the window opens" (that one is manual).
 - **WebView2 is the system's job**: Windows 11 ships it, Windows 10
