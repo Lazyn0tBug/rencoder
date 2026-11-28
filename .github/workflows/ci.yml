@@ -145,6 +145,23 @@ jobs:
         # it, because the default build never compiles that file).
         run: cargo check -p rencoder_lib -p rencoder_cli --all-features
 
+      - name: The libav check must be able to fail
+        # A check that cannot fail is not a check (docs/CI.md CI-9):
+        # the release's "the shipped binary must not link libav" grep
+        # once globbed a directory that does not exist, so it passed
+        # vacuously. Here the same binary is built **with** the FFI
+        # bridge -- which does link libav -- and the same grep has to
+        # find it. If this step goes quiet, the check is broken.
+        run: |
+          set -euo pipefail
+          cargo build -p rencoder_cli --features rencoder_lib/c-probe
+          bin=target/debug/rencoder
+          if ! grep -a -q -E "libav(format|codec|util)" "$bin"; then
+            echo "::error::the libav check found nothing in a binary that DOES link libav -- the check cannot fail"
+            exit 1
+          fi
+          echo "the libav check fires on a binary that links libav"
+
   # The declared MSRV is a promise. Nothing checks it unless
   # something builds with it -- and the code once used
   # `File::try_lock` (stable in 1.89) while the manifest said 1.88.

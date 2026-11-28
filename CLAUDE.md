@@ -143,13 +143,25 @@ cargo build --features c-probe        # macOS: brew install pkg-config ffmpeg
 ## Test
 
 ```bash
+cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-cargo fmt --check
 cargo check -p rencoder_lib -p rencoder_cli --all-features   # every feature
-cargo "+$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)" \
-  check -p rencoder_lib -p rencoder_cli --all-features --all-targets   # the declared floor
 ```
+
+**The local machine is not the verification -- the CI is.** It has the
+three platforms, the system packages and the declared toolchain; a
+laptop has one of those. Locally you *analyse*: read the failing
+output, locate the cause, write the **focused** test that proves the
+fix -- then let the CI verify. Running the whole suite locally is
+"test, modify, test" with a slower clock; the repo's rule is "test
+in proportion to the change" (the whole suite is not the evidence for
+most changes).
+
+What the CI checks that a local loop does not: every feature
+compiles, the code builds on the declared MSRV, the `#[cfg(windows)]`
+branches compile and pass, and the release checklist holds (docs/CI.md
+CI-20).
 
 **The local gate must be the CI's gate** ✅ ✅ -- two things make it
 otherwise ✅ ✅:
@@ -212,6 +224,29 @@ saying a change is done.
 - [ ] **Benign outcomes do not travel on fatal channels.** A rejected command
       is not an error: `Event::Error` is fatal-only and the UI finalizes the
       running batch when it sees one.
+- [ ] **A change must not break a contract only one platform exercises.**
+      `#[cfg(windows)]` code is invisible to a macOS developer, so the
+      Windows CI job is its only gate -- and a contract that lives
+      behind a feature flag is invisible to the default build, so the
+      `--all-features` check is its only gate. If the change touches
+      either, the *other* platform's job has to run it (design doc
+      §1.3; docs/CI.md CI-20).
+- [ ] **Read the CI output before changing anything.** It is evidence,
+      not a hint: what the job printed *is* the diagnosis ("the first
+      task was b-long.mp4", "the tag says 0.9.0-pre1 but the packages
+      are 0.8.0"). Same rule as "locate before fixing" -- locate the
+      side that is wrong before writing a line.
+- [ ] **Every gate must be able to fail.** A check that passes
+      vacuously (a glob that matches nothing, a script that exits 0
+      on an empty result) is worse than no check: it reports safety it
+      cannot deliver. Give it a known-failing input and watch it go
+      red.
+- [ ] **The local machine is not the verification -- the CI is.** It
+      has the three platforms, the system packages and the declared
+      toolchain. Locally you *analyse* (read, locate, write the
+      focused test that proves the fix); the CI *verifies*. Running
+      the whole suite locally is "test, modify, test" with a slower
+      clock -- the rule is "test in proportion to the change".
 
 ## TODO
 

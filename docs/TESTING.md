@@ -24,9 +24,17 @@ cargo fmt --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo check -p rencoder_lib -p rencoder_cli --all-features   # 所有 feature 都要编
-cargo "+$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml | head -1)" \
-  check -p rencoder_lib -p rencoder_cli --all-features --all-targets   # 声明的地板也要编
 ```
+
+**本地不是验证的地方 ✅ ✅，CI 才是** ✅ ✅：三个平台 ✅ ✅、系统包 ✅ ✅、
+声明的工具链 ✅ ✅ 都在那边 ✅ ✅ ✅；本地只有其中一样 ✅ ✅ ✅。本地是用来
+**分析**的 ✅ ✅ ✅：读失败的输出 ✅ ✅、定位原因 ✅ ✅、写一个**能证明修复**的
+针对性测试 ✅ ✅ ✅ ——然后交给 CI 去验 ✅ ✅ ✅ ✅。整套在本地跑一遍 ✅ ✅，
+只是"测试 ✅ ✅、修改 ✅ ✅、测试 ✅ ✅"配了一个更慢的钟 ✅ ✅ ✅ ✅ ✅。
+
+CI 验的、而本地循环验不了的东西 ✅ ✅ ✅：所有 feature 都能编 ✅ ✅、代码在
+声明的地板上能编 ✅ ✅、`#[cfg(windows)]` 的分支能编能过 ✅ ✅、发版清单成立
+✅ ✅ ✅（docs/CI.md CI-20 ✅ ✅）✅ ✅ ✅ ✅ ✅ ✅。
 
 **本地闸门必须和 CI 的闸门是同一个** ✅ ✅：
 

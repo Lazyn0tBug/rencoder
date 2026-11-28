@@ -130,16 +130,20 @@ jobs:
       # commit has a CI run. Release only what it passed.
       #
       # Pushing the tag right after the commit is the normal flow, so
-      # a pending run is waited for (up to 40 x 30s = 20 minutes; CI
-      # takes ~12). "missing" is waited for too: the run may not be
-      # registered yet in the first seconds.
+      # a pending run is waited for. "missing" is waited for too: the
+      # run may not be registered yet in the first seconds.
+      #
+      # The window is 80 x 30s = 40 minutes, not 20: a CI run that
+      # queues behind the macOS arm64 runner can take half an hour
+      # (docs/CI.md CI-21 -- a 20-minute window expired while the run
+      # was still going, and the release failed for that reason alone).
       - name: Require a green CI run for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha=$(git rev-parse HEAD)
-          for attempt in $(seq 1 40); do
+          for attempt in $(seq 1 80); do
             result=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$sha" \
               --json status,conclusion \
               --jq 'if length == 0 then "missing"
@@ -151,7 +155,7 @@ jobs:
                 exit 0
                 ;;
               pending|missing)
-                echo "CI for $sha: $result, waiting ($attempt/40)"
+                echo "CI for $sha: $result, waiting ($attempt/80)"
                 sleep 30
                 ;;
               *)
@@ -160,7 +164,7 @@ jobs:
                 ;;
             esac
           done
-          echo "::error::no finished CI run for $sha after 20 minutes"
+          echo "::error::no finished CI run for $sha after 40 minutes"
           exit 1
 
   build:
@@ -218,6 +222,9 @@ jobs:
       #
       # macOS needs nothing (WKWebView is in the system) and Windows
       # needs nothing (WebView2 is preinstalled on the runner).
+      # The webview stack, for the Dioxus desktop app this build
+      # compiles (design doc §3.8). Without it the Linux release
+      # fails at "Package gdk-3.0 was not found" (docs/CI.md CI-4).
       - name: Install the webview stack (Linux)
         if: runner.os == 'Linux'
         run: |
